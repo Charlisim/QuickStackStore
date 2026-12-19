@@ -1,88 +1,90 @@
-# QuickStackStore (fork para servidores mixtos)
+# QuickStackStore (mixed-server fork)
 
-Fork de [QuickStackStore](https://github.com/Goldenrevolver/QuickStackStore) de Goldenrevolver. Sirve para apilar rápido en cofres, reabastecerse, ordenar el inventario y tirar objetos.
+**English** | [Español](README.es.md)
 
-Este fork añade dos cosas:
+Fork of [QuickStackStore](https://github.com/Goldenrevolver/QuickStackStore) by Goldenrevolver. It quick stacks into chests, restocks from them, sorts the inventory and trashes items.
 
-- **"Llevar siempre"**. Eliges desde el inventario cuántas unidades de un objeto quieres llevar encima, con un mínimo y un máximo.
-- **Apilado y reabastecimiento en área seguros en multijugador**. El mod pide permiso al dueño de cada cofre antes de tocarlo, igual que hace el juego.
+This fork adds two things:
 
-El mod se instala **solo en el cliente** de quien lo quiera usar. Los demás jugadores del servidor no necesitan nada.
+- **"Always carry"**. From the inventory you choose how many of an item you want on you, with a minimum and a maximum.
+- **Area quick stacking and restocking that is safe in multiplayer**. The mod asks the owner of each chest before touching it, the same way the game does.
 
-## Descarga e instalación
+The mod is installed **only on the client** of whoever wants to use it. Other players on the server need nothing.
 
-1. Instala [BepInEx para Valheim](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/).
-2. Descarga `QuickStackStore.dll` de la [última release](https://github.com/Charlisim/QuickStackStore/releases/latest).
-3. Cópialo a `Valheim/BepInEx/plugins/`. Puede ir en una subcarpeta.
-4. Arranca el juego. La configuración se crea sola en `Valheim/BepInEx/config/goldenrevolver.quick_stack_store.cfg`.
+## Download and install
 
-Si usabas la versión original, sustituye su DLL por este. La configuración y los favoritos se conservan.
+1. Install [BepInEx for Valheim](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/).
+2. Download `QuickStackStore.dll` from the [latest release](https://github.com/Charlisim/QuickStackStore/releases/latest).
+3. Copy it into `Valheim/BepInEx/plugins/`. A subfolder is fine.
+4. Start the game. The config is created at `Valheim/BepInEx/config/goldenrevolver.quick_stack_store.cfg`.
 
-## Atajos
+If you used the original version, replace its DLL with this one. Your config and favorites are kept.
 
-Todos se pueden cambiar en el archivo de configuración o con un mod de configuración dentro del juego.
+## Shortcuts
 
-| Acción | Tecla por defecto | Ajuste |
+All of them can be changed in the config file or with an in-game configuration mod.
+
+| Action | Default key | Setting |
 | --- | --- | --- |
-| Apilado rápido en cofres | `P` | `QuickStackKeybind` |
-| Reabastecer desde cofres | `L` | `RestockKeybind` |
-| Ordenar inventario o cofre | `O` | `SortKeybind` |
-| Definir "llevar siempre" del objeto bajo el ratón | Botón central del ratón | `CarryAlwaysEditKeybind` |
-| Marcar un objeto como favorito | `Alt` + clic izquierdo | `FavoritingModifierKeybind1`, `FavoritingModifierKeybind2` |
-| Marcar una casilla como favorita | `Alt` + clic derecho | los mismos |
-| Tirar el objeto que llevas en el cursor | `Supr` | `TrashKeybind` |
-| Tirar todo lo marcado como basura | sin tecla | `QuickTrashKeybind` |
-| Guardar todo en el cofre abierto | sin tecla | `StoreAllKeybind` |
-| Coger todo del cofre abierto | sin tecla | `TakeAllKeybind` |
+| Quick stack into chests | `P` | `QuickStackKeybind` |
+| Restock from chests | `L` | `RestockKeybind` |
+| Sort inventory or chest | `O` | `SortKeybind` |
+| Set "always carry" for the hovered item | Middle mouse button | `CarryAlwaysEditKeybind` |
+| Favorite an item | `Alt` + left click | `FavoritingModifierKeybind1`, `FavoritingModifierKeybind2` |
+| Favorite a slot | `Alt` + right click | the same |
+| Trash the item held on the cursor | `Delete` | `TrashKeybind` |
+| Trash everything flagged as trash | unbound | `QuickTrashKeybind` |
+| Store all into the open chest | unbound | `StoreAllKeybind` |
+| Take all from the open chest | unbound | `TakeAllKeybind` |
 
-Las acciones también tienen botones en el inventario y en la ventana del cofre.
+The actions also have buttons in the inventory and in the chest window.
 
-### Qué cofres usan `P` y `L`
+### Which chests `P` and `L` use
 
-- **Con un cofre abierto** actúan solo sobre ese cofre.
-- **Sin ningún cofre abierto** actúan sobre los cofres en 10 metros a la redonda.
+- **With a chest open** they act only on that chest.
+- **With no chest open** they act on the chests within 10 meters.
 
-El primer comportamiento se cambia con `QuickStackHotkeyBehaviorWhenContainerOpen` y `RestockHotkeyBehaviorWhenContainerOpen`. El radio se cambia con `QuickStackToNearbyRange` y `RestockFromNearbyRange`.
+The first behaviour is changed with `QuickStackHotkeyBehaviorWhenContainerOpen` and `RestockHotkeyBehaviorWhenContainerOpen`. The radius is changed with `QuickStackToNearbyRange` and `RestockFromNearbyRange`.
 
-## Llevar siempre
+## Always carry
 
-Sirve para decir "de esta comida quiero llevar siempre entre 3 y 5".
+It lets you say "I always want to carry between 3 and 5 of this food".
 
-1. Abre el inventario y pon el ratón sobre un objeto que se apile.
-2. Pulsa el **botón central del ratón**.
-3. Mueve los deslizadores de **Mínimo** y **Máximo**.
-4. Pulsa **Guardar**.
+1. Open the inventory and hover an item that stacks.
+2. Press the **middle mouse button**.
+3. Move the **Minimum** and **Maximum** sliders.
+4. Press **Save**.
 
-Con la regla puesta:
+With the rule set:
 
-- **Reabastecer (`L`)** trae el objeto cuando llevas menos del mínimo, aunque no te quede ninguno, y lo rellena hasta el máximo.
-- **El apilado rápido (`P`)** guarda en los cofres solo lo que pasa del máximo.
-- **El objeto solo llega si cabe.** Primero rellena montones que ya llevas y después usa una casilla libre. No reserva casillas vacías.
-- **El tooltip del objeto** muestra el rango, por ejemplo "Llevar siempre: 3-5".
+- **Restocking (`L`)** fetches the item once you carry fewer than the minimum, even none, and fills up to the maximum.
+- **Quick stacking (`P`)** stores only what exceeds the maximum.
+- **The item only arrives if it fits.** It first tops up stacks you already carry and then uses a free slot. It does not reserve empty slots.
+- **The item tooltip** shows the range, for example "Always carry: 3-5".
 
-Para cambiar o quitar una regla, pulsa otra vez el botón central sobre el objeto. Las reglas se guardan en el ajuste `CarryAlways`, pero no hace falta editarlo a mano.
+To change or remove a rule, press the middle mouse button on the item again. Rules are stored in the `CarryAlways` setting, but you do not need to edit it by hand.
 
-Limitaciones: no funciona con objetos que no se apilan y todavía no se puede abrir con mando.
+Limitations: it does not work for items that do not stack, and it cannot be opened with a gamepad yet.
 
-## Multijugador
+## Multiplayer
 
-El apilado y el reabastecimiento en área vienen activados en multijugador. Antes de mover nada, el mod pide el cofre a su dueño con la misma petición que usa el juego al abrirlo. Si el cofre está en uso o el dueño no contesta en 3 segundos, ese cofre se salta.
+Area quick stacking and restocking are enabled in multiplayer. Before moving anything, the mod asks the owner of the chest for it, with the same request the game uses when you open one. If the chest is in use or the owner does not answer within 3 seconds, that chest is skipped.
 
-Esto funciona aunque el dueño del cofre no tenga el mod. Se desactiva con `AllowAreaStackingInMultiplayerWithoutMUC`.
+This works even when the chest owner does not have the mod. Turn it off with `AllowAreaStackingInMultiplayerWithoutMUC`.
 
-## Compilar en Linux
+## Building on Linux
 
-Hace falta el SDK de .NET y una instalación de Valheim con BepInEx.
+You need the .NET SDK and a Valheim install with BepInEx.
 
 ```bash
-VALHEIM_INSTALL=/ruta/a/Valheim build-linux/build.sh
+VALHEIM_INSTALL=/path/to/Valheim build-linux/build.sh
 ```
 
-El DLL queda en `build-linux/out/QuickStackStore/QuickStackStore.dll`.
+The DLL ends up in `build-linux/out/QuickStackStore/QuickStackStore.dll`.
 
 ---
 
-# Documentación original
+# Original documentation
 
 QuickStackStore is a BepInEx mod for the game Valheim that allows players to
 - quickly stack their items into the current or nearby chests

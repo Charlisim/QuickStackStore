@@ -1,0 +1,30 @@
+<Project>
+  <!-- Shared build settings for the three forks. Sources stay in the upstream layout; only these project files are ours. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)out/$(MSBuildProjectName)/</OutputPath>
+    <GamePath Condition="'$(GamePath)' == ''">$(VALHEIM_INSTALL)</GamePath>
+    <GamePath Condition="'$(GamePath)' == ''">$(HOME)/.steam/steam/steamapps/common/Valheim</GamePath>
+    <Managed>$(GamePath)/valheim_Data/Managed</Managed>
+    <ILRepackTargetsFile>$(MSBuildThisFileDirectory)ILRepack.targets</ILRepackTargetsFile>
+    <NoWarn>$(NoWarn);CS0436;CS0618;CS0649;CS0169;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.*" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*" PrivateAssets="all" ExcludeAssets="runtime" />
+    <Reference Include="$(Managed)/assembly_*.dll" Publicize="true" Private="false" />
+    <Reference Include="$(Managed)/UnityEngine*.dll;$(Managed)/Unity.TextMeshPro.dll;$(Managed)/Unity.InputSystem.dll;$(Managed)/Splatform*.dll;$(Managed)/SoftReferenceableAssets.dll" Private="false" />
+    <Reference Include="$(GamePath)/BepInEx/core/BepInEx.dll;$(GamePath)/BepInEx/core/0Harmony.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckGamePath" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Managed)/assembly_valheim.dll')" Text="Valheim not found at '$(GamePath)'. Pass -p:GamePath=... or set VALHEIM_INSTALL." />
+  </Target>
+</Project>

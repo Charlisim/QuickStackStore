@@ -93,21 +93,5 @@ namespace QuickStackStore
                 return basicCheck && !IsInUse(container);
             }
         }
-
-        internal static void SetNonMUCContainerInUse(Container container, bool isInUse)
-        {
-            container.m_inUse = isInUse;
-
-            if (QuickStackRestockConfig.SuppressContainerSoundAndVisuals.Value)
-            {
-                container.m_nview.GetZDO().Set("InUse", isInUse ? 1 : 0);
-            }
-            else
-            {
-                container.SetInUse(isInUse);
-            }
-
-            ZDOMan.instance.ForceSendZDO(ZNet.GetUID(), container.m_nview.GetZDO().m_uid);
-        }
     }
 }

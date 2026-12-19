@@ -1,0 +1,5 @@
+<Project>
+  <Target Name="ILRepacker" AfterTargets="Build" Condition="'@(MergeAssembly)' != ''">
+    <ILRepack Parallel="true" DebugInfo="false" Internalize="true" InputAssemblies="$(TargetPath);@(MergeAssembly)" OutputFile="$(TargetPath)" TargetKind="SameAsPrimaryAssembly" LibraryPath="$(OutputPath);$(Managed);$(GamePath)/BepInEx/core" />
+  </Target>
+</Project>

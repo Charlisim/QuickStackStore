@@ -72,21 +72,14 @@ namespace QuickStackStore
 
         internal static void DoRestock(Player player, bool RestockOnlyFromCurrentContainerOverride = false)
         {
-            if (player.IsTeleporting() || !InventoryGui.instance.m_container)
+            if (player.IsTeleporting() || !InventoryGui.instance.m_container || AreaTransfer.IsBusy)
             {
                 return;
             }
 
             InventoryGui.instance.SetupDragItem(null, null, 0);
 
-            UserConfig playerConfig = UserConfig.GetPlayerConfig(player.GetPlayerID());
-
-            bool includeHotbar = GeneralConfig.OverrideHotkeyBarBehavior.Value != OverrideHotkeyBarBehavior.NeverAffectHotkeyBar && RestockConfig.RestockIncludesHotkeyBar.Value;
-
-            List<RestockData> restockables = player.m_inventory.m_inventory
-                .Where((itemData) => ShouldRestockItem(itemData, playerConfig, player.m_inventory.GetHeight(), player.m_inventory.GetWidth(), includeHotbar))
-                .Select((itemData) => new RestockData(itemData, itemData.m_stack, GetConfigBasedMaxStackSize(itemData.m_shared)))
-                .ToList();
+            List<RestockData> restockables = CollectRestockables(player);
 
             int totalRestockableCount = restockables.Count;
 
@@ -95,9 +88,6 @@ namespace QuickStackStore
                 player.Message(MessageHud.MessageType.Center, LocalizationConfig.GetRelevantTranslation(LocalizationConfig.RestockResultMessageNothing, nameof(LocalizationConfig.RestockResultMessageNothing)), 0, null);
                 return;
             }
-
-            // sort in reverse, because we iterate in reverse
-            restockables.Sort((RestockData a, RestockData b) => -1 * Helper.CompareSlotOrder(a.itemData.m_gridPos, b.itemData.m_gridPos));
 
             int restockedStackCount = 0;
             var partiallyFilledStacks = new HashSet<Vector2i>();
@@ -116,6 +106,13 @@ namespace QuickStackStore
 
             List<Container> containers = ContainerFinder.FindContainersInRange(player.transform.position, RestockConfig.RestockFromNearbyRange.Value);
 
+            if (!CompatibilitySupport.HasPlugin(CompatibilitySupport.multiUserChest))
+            {
+                // answers arrive per container, the result message is shown once all of them are in
+                AreaTransfer.Begin(AreaTransfer.Kind.Restock, player, containers, restockedStackCount, partiallyFilledStacks, totalRestockableCount);
+                return;
+            }
+
             var sw = new System.Diagnostics.Stopwatch();
             sw.Start();
 
@@ -128,6 +125,29 @@ namespace QuickStackStore
             Helper.Log($"Restocking time: {sw.Elapsed}", DebugSeverity.AlsoSpeedTests);
 
             ReportRestockResult(player, restockedStackCount, partiallyFilledStacks.Count, totalRestockableCount);
+        }
+
+        private static List<RestockData> CollectRestockables(Player player)
+        {
+            UserConfig playerConfig = UserConfig.GetPlayerConfig(player.GetPlayerID());
+
+            bool includeHotbar = GeneralConfig.OverrideHotkeyBarBehavior.Value != OverrideHotkeyBarBehavior.NeverAffectHotkeyBar && RestockConfig.RestockIncludesHotkeyBar.Value;
+
+            List<RestockData> restockables = player.m_inventory.m_inventory
+                .Where((itemData) => ShouldRestockItem(itemData, playerConfig, player.m_inventory.GetHeight(), player.m_inventory.GetWidth(), includeHotbar))
+                .Select((itemData) => new RestockData(itemData, itemData.m_stack, GetConfigBasedMaxStackSize(itemData.m_shared)))
+                .ToList();
+
+            // sort in reverse, because we iterate in reverse
+            restockables.Sort((RestockData a, RestockData b) => -1 * Helper.CompareSlotOrder(a.itemData.m_gridPos, b.itemData.m_gridPos));
+
+            return restockables;
+        }
+
+        // the inventory is read again for every container, because the answers of an area transfer arrive over several frames
+        internal static int RestockFromGrantedContainer(Player player, Container container, HashSet<Vector2i> partiallyFilledStacks)
+        {
+            return RestockFromThisContainer(CollectRestockables(player), player.m_inventory, container.m_inventory, partiallyFilledStacks);
         }
 
         private static int RestockFromThisContainer(List<RestockData> itemsToRestock, Inventory playerInventory, Inventory container, HashSet<Vector2i> partiallyFilledStacks, bool callPlayerInvChanged = true)
@@ -197,20 +217,8 @@ namespace QuickStackStore
                     continue;
                 }
 
-                if (CompatibilitySupport.HasPlugin(CompatibilitySupport.multiUserChest))
-                {
-                    restockedStackCount += RestockFromThisContainer(itemsToRestock, player.m_inventory, container.m_inventory, partialRestockCounter, false);
-                }
-                else
-                {
-                    container.m_nview.ClaimOwnership();
-
-                    AreaStackRestockHelper.SetNonMUCContainerInUse(container, true);
-
-                    restockedStackCount += RestockFromThisContainer(itemsToRestock, player.m_inventory, container.m_inventory, partialRestockCounter, false);
-
-                    AreaStackRestockHelper.SetNonMUCContainerInUse(container, false);
-                }
+                // only reached with Multi User Chest, which routes inventory changes to the owner itself
+                restockedStackCount += RestockFromThisContainer(itemsToRestock, player.m_inventory, container.m_inventory, partialRestockCounter, false);
             }
 
             player.m_inventory.Changed();

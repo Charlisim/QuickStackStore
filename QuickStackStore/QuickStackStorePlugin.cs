@@ -16,8 +16,12 @@ namespace QuickStackStore
         public const string VERSION = "1.4.16";
 
         // intentionally not Awake, so the chainloader is done (for compatibility checks, mostly in the config)
+        internal static QuickStackStorePlugin Instance { get; private set; }
+
         protected void Start()
         {
+            Instance = this;
+
             if (CompatibilitySupport.HasOutdatedMUCPlugin())
             {
                 Helper.LogO("This mod is not compatible with versions of Multi User Chest earlier than 0.4.0, aborting start", QSSConfig.DebugLevel.Warning);

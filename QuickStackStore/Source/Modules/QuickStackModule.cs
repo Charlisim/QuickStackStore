@@ -25,7 +25,7 @@ namespace QuickStackStore
 
         internal static void DoQuickStack(Player player, bool onlyQuickStackToCurrentContainer = false, Container currentContainerOverride = null)
         {
-            if (player.IsTeleporting() || !InventoryGui.instance.m_container)
+            if (player.IsTeleporting() || !InventoryGui.instance.m_container || AreaTransfer.IsBusy)
             {
                 return;
             }
@@ -44,27 +44,7 @@ namespace QuickStackStore
                 return;
             }
 
-            // sort in reverse, because we iterate in reverse
-            quickStackables.Sort((ItemData a, ItemData b) => -1 * Helper.CompareSlotOrder(a.m_gridPos, b.m_gridPos));
-
-            List<ItemData> trophies = null;
-
-            if (QuickStackConfig.QuickStackTrophiesIntoSameContainer.Value)
-            {
-                trophies = new List<ItemData>();
-
-                for (int i = quickStackables.Count - 1; i >= 0; i--)
-                {
-                    var item = quickStackables[i];
-
-                    if (item.m_shared.m_itemType == ItemData.ItemType.Trophy)
-                    {
-                        quickStackables.RemoveAt(i);
-                        // add at beginning to keep the same order of the already sorted list
-                        trophies.Insert(0, item);
-                    }
-                }
-            }
+            List<ItemData> trophies = SortAndSplitTrophies(quickStackables);
 
             int movedCount = 0;
             Container currentContainer = currentContainerOverride ? currentContainerOverride : InventoryGui.instance.m_currentContainer;
@@ -82,6 +62,13 @@ namespace QuickStackStore
 
             List<Container> containers = ContainerFinder.FindContainersInRange(player.transform.position, QuickStackConfig.QuickStackToNearbyRange.Value);
 
+            if (!CompatibilitySupport.HasPlugin(CompatibilitySupport.multiUserChest))
+            {
+                // answers arrive per container, the result message is shown once all of them are in
+                AreaTransfer.Begin(AreaTransfer.Kind.QuickStack, player, containers, movedCount);
+                return;
+            }
+
             var sw = new System.Diagnostics.Stopwatch();
             sw.Start();
 
@@ -94,6 +81,52 @@ namespace QuickStackStore
             Helper.Log($"Quick stacking time: {sw.Elapsed}", DebugSeverity.AlsoSpeedTests);
 
             ReportQuickStackResult(player, movedCount);
+        }
+
+        private static List<ItemData> SortAndSplitTrophies(List<ItemData> quickStackables)
+        {
+            // sort in reverse, because we iterate in reverse
+            quickStackables.Sort((ItemData a, ItemData b) => -1 * Helper.CompareSlotOrder(a.m_gridPos, b.m_gridPos));
+
+            if (!QuickStackConfig.QuickStackTrophiesIntoSameContainer.Value)
+            {
+                return null;
+            }
+
+            var trophies = new List<ItemData>();
+
+            for (int i = quickStackables.Count - 1; i >= 0; i--)
+            {
+                var item = quickStackables[i];
+
+                if (item.m_shared.m_itemType == ItemData.ItemType.Trophy)
+                {
+                    quickStackables.RemoveAt(i);
+                    // add at beginning to keep the same order of the already sorted list
+                    trophies.Insert(0, item);
+                }
+            }
+
+            return trophies;
+        }
+
+        // the inventory is read again for every container, because the answers of an area transfer arrive over several frames
+        internal static int QuickStackIntoGrantedContainer(Player player, Container container)
+        {
+            UserConfig playerConfig = UserConfig.GetPlayerConfig(player.GetPlayerID());
+
+            bool includeHotbar = GeneralConfig.OverrideHotkeyBarBehavior.Value != OverrideHotkeyBarBehavior.NeverAffectHotkeyBar && QuickStackConfig.QuickStackIncludesHotkeyBar.Value;
+
+            List<ItemData> quickStackables = player.m_inventory.m_inventory.Where((itm) => ShouldQuickStackItem(itm, playerConfig, player.m_inventory.GetHeight(), player.m_inventory.GetWidth(), includeHotbar)).ToList();
+
+            if (quickStackables.Count == 0)
+            {
+                return 0;
+            }
+
+            List<ItemData> trophies = SortAndSplitTrophies(quickStackables);
+
+            return QuickStackIntoThisContainer(trophies, quickStackables, player.m_inventory, container.m_inventory);
         }
 
         private static int QuickStackIntoThisContainer(List<ItemData> trophies, List<ItemData> nonTrophies, Inventory playerInventory, Inventory container, bool callPlayerInvChanged = true)
@@ -207,20 +240,8 @@ namespace QuickStackStore
                     continue;
                 }
 
-                if (CompatibilitySupport.HasPlugin(CompatibilitySupport.multiUserChest))
-                {
-                    movedStackCount += QuickStackIntoThisContainer(trophies, nonTrophies, player.m_inventory, container.m_inventory, false);
-                }
-                else
-                {
-                    container.m_nview.ClaimOwnership();
-
-                    AreaStackRestockHelper.SetNonMUCContainerInUse(container, true);
-
-                    movedStackCount += QuickStackIntoThisContainer(trophies, nonTrophies, player.m_inventory, container.m_inventory, false);
-
-                    AreaStackRestockHelper.SetNonMUCContainerInUse(container, false);
-                }
+                // only reached with Multi User Chest, which routes inventory changes to the owner itself
+                movedStackCount += QuickStackIntoThisContainer(trophies, nonTrophies, player.m_inventory, container.m_inventory, false);
             }
 
             player.m_inventory.Changed();
@@ -260,6 +281,11 @@ namespace QuickStackStore
         [HarmonyPatch(nameof(Container.RPC_StackResponse)), HarmonyPrefix]
         public static bool ContainerStackAllPatch(Container __instance, bool granted)
         {
+            if (AreaTransfer.TryHandleResponse(__instance, granted))
+            {
+                return false;
+            }
+
             if (!QuickStackConfig.ChangeHoldToStackFeatureToUseModdedQuickStackingLogic.Value)
             {
                 // call original method

@@ -15,6 +15,9 @@ namespace QuickStackStore
             var sw = new System.Diagnostics.Stopwatch();
             sw.Start();
 
+            // containers unloaded with their zone never reach OnDestroyed, so drop the dead entries here
+            AllContainers.RemoveAll((container) => !container);
+
             foreach (Container container in AllContainers)
             {
                 if (!container || !container.transform || !container.m_nview)

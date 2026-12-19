@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>QuickStackStore</AssemblyName>
+    <RootNamespace>QuickStackStore</RootNamespace>
+    <Src>../../QuickStackStore</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Src)/**/*.cs" Exclude="$(Src)/obj/**;$(Src)/bin/**" />
+    <EmbeddedResource Include="$(Src)/Translations/*.json" LogicalName="QuickStackStore.Translations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Src)/Resources/*.png" LogicalName="QuickStackStore.Resources.%(Filename)%(Extension)" />
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <Reference Include="$(Src)/Libs/ServerSync.dll;$(Src)/Libs/AzuExtendedPlayerInventoryAPI.dll" Private="false" />
+    <MergeAssembly Include="$(Src)/Libs/ServerSync.dll;$(Src)/Libs/AzuExtendedPlayerInventoryAPI.dll;$(OutputPath)YamlDotNet.dll" />
+  </ItemGroup>
+</Project>

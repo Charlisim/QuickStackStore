@@ -21,7 +21,17 @@ namespace QuickStackStore
         [HarmonyPostfix]
         public static void GetTooltip(ItemDrop.ItemData item, bool crafting, ref string __result)
         {
-            if (crafting || !FavoriteConfig.DisplayTooltipHint.Value)
+            if (crafting)
+            {
+                return;
+            }
+
+            if (CarryRules.TryGetRule(item, out CarryRule carryRule))
+            {
+                __result += $"\n<color=orange>{CarryTexts.Title}: {CarryTexts.FormatRange(carryRule)}</color>";
+            }
+
+            if (!FavoriteConfig.DisplayTooltipHint.Value)
             {
                 return;
             }

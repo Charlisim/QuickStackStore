@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using static ItemDrop;
 
 namespace QuickStackStore
@@ -47,6 +47,56 @@ namespace QuickStackStore
             }
 
             return Localization.instance != null && rules.TryGetValue(Localization.instance.Localize(item.m_shared.m_name), out rule);
+        }
+
+        /// <summary>How many of this item are carried, counted the way its rule counts them if it has one.</summary>
+        internal static int CountCarried(Inventory playerInventory, ItemData like)
+        {
+            if (TryGetRule(like, out CarryRule rule))
+            {
+                return CountCarried(playerInventory, rule);
+            }
+
+            int count = 0;
+
+            foreach (ItemData item in playerInventory.m_inventory)
+            {
+                if (item.m_shared.m_name == like.m_shared.m_name)
+                {
+                    count += item.m_stack;
+                }
+            }
+
+            return count;
+        }
+
+        internal static void SetRule(ItemData item, int min, int max)
+        {
+            if (TryGetRule(item, out CarryRule existing))
+            {
+                rules.Remove(existing.itemName);
+            }
+
+            // the prefab name does not change with the game language
+            string itemName = item.m_dropPrefab ? item.m_dropPrefab.name : item.m_shared.m_name;
+            rules[itemName] = new CarryRule(itemName, System.Math.Min(min, max), max);
+
+            Save();
+        }
+
+        internal static void RemoveRule(ItemData item)
+        {
+            if (TryGetRule(item, out CarryRule existing))
+            {
+                rules.Remove(existing.itemName);
+                Save();
+            }
+        }
+
+        // the config entry is the single stored form of the rules; assigning it writes the file and reloads through SettingChanged
+        private static void Save()
+        {
+            QSSConfig.RestockConfig.CarryAlways.Value = CarryRuleParser.Serialize(rules.Values);
         }
 
         private static int CountCarried(Inventory playerInventory, CarryRule rule)

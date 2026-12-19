@@ -13,4 +13,7 @@ Check("rule count", r.Count == 5);
 Check("empty text", CarryRuleParser.Parse("").Count == 0 && CarryRuleParser.Parse(null).Count == 0);
 var z = CarryRuleParser.Parse("A:0-5");
 Check("min of 0 becomes 1", z["A"].min == 1 && z["A"].max == 5);
+var back = CarryRuleParser.Parse(CarryRuleParser.Serialize(r.Values));
+Check("serialize round trip", back.Count == r.Count && back["Sausages"].min == 3 && back["Sausages"].max == 5 && back["ArrowWood"].max == 100);
+Check("serialize format", CarryRuleParser.Serialize(CarryRuleParser.Parse("B:4-9,C:7").Values) == "B:4-9, C:7");
 Environment.Exit(fails);

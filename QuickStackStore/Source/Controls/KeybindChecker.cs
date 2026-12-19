@@ -94,6 +94,11 @@ namespace QuickStackStore
                     return;
                 }
 
+                if (RestockConfig.CarryAlwaysEditKeybind.Value.IsKeyDown() && CarryRuleEditor.OpenForHoveredItem())
+                {
+                    return;
+                }
+
                 if (SortConfig.SortKeybind.Value.IsKeyDown())
                 {
                     SortModule.DoSort(player);

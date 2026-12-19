@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace QuickStackStore
@@ -55,6 +55,18 @@ namespace QuickStackStore
             }
 
             return rules;
+        }
+
+        internal static string Serialize(IEnumerable<CarryRule> rules)
+        {
+            var entries = new List<string>();
+
+            foreach (CarryRule rule in rules)
+            {
+                entries.Add(rule.min == rule.max ? $"{rule.itemName}:{rule.max}" : $"{rule.itemName}:{rule.min}-{rule.max}");
+            }
+
+            return string.Join(", ", entries);
         }
 
         private static bool TryParseEntry(string entry, out CarryRule rule)

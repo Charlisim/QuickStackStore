@@ -103,6 +103,7 @@ namespace QuickStackStore
             public static ConfigEntry<bool> RestockOnlyAmmoAndConsumables;
             public static ConfigEntry<bool> RestockOnlyFavoritedItems;
             public static ConfigEntry<string> CarryAlways;
+            public static ConfigEntry<KeyboardShortcut> CarryAlwaysEditKeybind;
 
             public static ConfigEntry<int> RestockStackSizeLimitAmmo;
             public static ConfigEntry<int> RestockStackSizeLimitConsumables;
@@ -329,7 +330,8 @@ namespace QuickStackStore
             RestockOnlyAmmoAndConsumables = Config.Bind(sectionName, nameof(RestockOnlyAmmoAndConsumables), true, $"Whether restocking should only restock ammo and consumable or every stackable item (like materials). Also affected by {nameof(RestockOnlyFavoritedItems)}.");
             RestockOnlyFavoritedItems = Config.Bind(sectionName, nameof(RestockOnlyFavoritedItems), false, $"Whether restocking should only restock favorited items or items on favorited slots or every stackable item. Also affected by {nameof(RestockOnlyAmmoAndConsumables)}.");
 
-            CarryAlways = Config.Bind(sectionName, nameof(CarryAlways), "", "Items you always want to carry, as a comma separated list of 'Name:amount' or 'Name:min-max'. Example: 'Sausages:3-5, ArrowWood:100'. Restocking fetches the item once you carry fewer than min (even none) and fills up to max. Quick stacking keeps max and only stores the rest. Name is the prefab name, or the name shown in game in your language. These items ignore the other restock filters and stack size limits.");
+            CarryAlways = Config.Bind(sectionName, nameof(CarryAlways), "", $"Items you always want to carry. Set them in game: hover an item in your inventory and press {nameof(CarryAlwaysEditKeybind)}. Restocking fetches the item once you carry fewer than the minimum (even none) and fills up to the maximum. Quick stacking keeps the maximum and only stores the rest. Stored as a comma separated list of 'Name:amount' or 'Name:min-max', for example 'Sausages:3-5, ArrowWood:100', where Name is the prefab name or the name shown in game. These items ignore the other restock filters and stack size limits.");
+            CarryAlwaysEditKeybind = Config.Bind(sectionName, nameof(CarryAlwaysEditKeybind), new KeyboardShortcut(KeyCode.Mouse2), $"Press this while hovering an item in your inventory to set how many of it you always want to carry ({overrideHotkey}). Default is the middle mouse button.");
             CarryAlways.SettingChanged += (a, b) => CarryRules.Load(CarryAlways.Value);
             CarryRules.Load(CarryAlways.Value);
 

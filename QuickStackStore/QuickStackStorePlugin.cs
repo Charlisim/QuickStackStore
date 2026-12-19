@@ -46,6 +46,8 @@ namespace QuickStackStore
 
             QSSConfig.LoadConfig(this);
 
+            CarryRuleEditor.Create(gameObject);
+
             Harmony.CreateAndPatchAll(Assembly.GetExecutingAssembly(), GUID);
         }
     }

@@ -24,6 +24,12 @@ namespace QuickStackStore
 
         private static bool HandleClick(InventoryGrid __instance, UIInputHandler clickHandler, bool isLeftClick)
         {
+            // clicks on the always-carry window would otherwise also reach the inventory slots under it
+            if (CarryRuleEditor.IsOpen)
+            {
+                return false;
+            }
+
             if (ShouldIgnoreFavoritingClick(__instance))
             {
                 return true;

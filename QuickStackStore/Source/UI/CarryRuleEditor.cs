@@ -1,37 +1,42 @@
-﻿using UnityEngine;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 using static ItemDrop;
 
 namespace QuickStackStore
 {
     /// <summary>
-    /// In-game window to set the "always carry" range of one item. Opened for the hovered inventory item.
-    /// Drawn with IMGUI so it does not depend on the layout of the game's own inventory prefabs.
+    /// In-game dialog to set the "always carry" range of one item. Opened for the hovered inventory item.
+    /// Built from a copy of the game's own split stack dialog, so it has the game's panel, fonts, sliders and buttons.
     /// </summary>
     internal sealed class CarryRuleEditor : MonoBehaviour
     {
-        private const int WindowId = 0x51535343;
-        private const float ReferenceHeight = 1080f;
-        private const float Width = 330f;
-        private const float Height = 235f;
+        // the split dialog panel is 368x260 with everything but the title and buttons anchored to its center
+        private const float PanelHeight = 340f;
+        private const float IconY = 98f;
+        private const float NameY = 50f;
+        private const float MinLabelY = 20f;
+        private const float MinSliderY = -8f;
+        private const float MaxLabelY = -40f;
+        private const float MaxSliderY = -68f;
+        private const float ButtonWidth = 112f;
+        private const float ButtonSpacing = 120f;
 
-        // the default IMGUI window is see-through, which is unreadable over the inventory
-        private static readonly Color BackgroundColor = new Color(0.11f, 0.08f, 0.06f, 1f);
-        private static readonly Color BorderColor = new Color(0.72f, 0.52f, 0.25f, 1f);
-        private static readonly Color TitleColor = new Color(1f, 0.78f, 0.35f, 1f);
-        private const float BorderWidth = 2f;
+        // sliders reach a few stacks, enough for ammo without making single steps impossible to hit
+        private const int SliderStacks = 4;
 
         private static CarryRuleEditor instance;
-        private static Texture2D backgroundTexture;
-        private static Texture2D borderTexture;
-        private static GUIStyle windowStyle;
-        private static GUIStyle valueStyle;
+
+        private GameObject dialog;
+        private TMP_Text nameLabel;
+        private TMP_Text minLabel;
+        private TMP_Text maxLabel;
+        private Slider minSlider;
+        private Slider maxSlider;
+        private Image icon;
+        private Button removeButton;
 
         private ItemData item;
-        private string displayName;
-        private bool hasExistingRule;
-        private int min;
-        private int max;
-        private Rect windowRect;
 
         internal static bool IsOpen => instance && instance.item != null;
 
@@ -40,14 +45,18 @@ namespace QuickStackStore
             instance = host.AddComponent<CarryRuleEditor>();
         }
 
-        private static float Scale => Mathf.Max(1f, Screen.height / ReferenceHeight);
-
         /// <returns>true if the pointer was over an item of the player inventory</returns>
         internal static bool OpenForHoveredItem()
         {
             if (!instance || !InventoryGui.instance || !Player.m_localPlayer)
             {
                 return false;
+            }
+
+            // the pointer can still be over the grid behind the open dialog
+            if (IsOpen)
+            {
+                return true;
             }
 
             Vector3 pointer = Input.mousePosition;
@@ -64,168 +73,205 @@ namespace QuickStackStore
                 return true;
             }
 
-            instance.Open(hovered, pointer);
+            instance.Open(hovered);
             return true;
         }
 
-        private void Open(ItemData hovered, Vector3 pointer)
+        internal void Open(ItemData target)
         {
-            item = hovered;
-            displayName = Localization.instance.Localize(hovered.m_shared.m_name);
-            hasExistingRule = CarryRules.TryGetRule(hovered, out CarryRule rule);
-
-            if (hasExistingRule)
+            // the dialog lives under the inventory screen and is destroyed with it on logout
+            if (!dialog)
             {
-                min = rule.min;
-                max = rule.max;
-            }
-            else
-            {
-                // start from what is carried right now, the usual intent is "keep it like this"
-                max = Mathf.Max(1, CarryRules.CountCarried(Player.m_localPlayer.GetInventory(), hovered));
-                min = max;
+                Build();
             }
 
-            float scale = Scale;
-            float x = Mathf.Clamp(pointer.x / scale + 20f, 0f, Screen.width / scale - Width);
-            // IMGUI has its origin at the top, the pointer position at the bottom
-            float y = Mathf.Clamp((Screen.height - pointer.y) / scale - Height / 2f, 0f, Screen.height / scale - Height);
-            windowRect = new Rect(x, y, Width, Height);
+            item = target;
+
+            Inventory inventory = Player.m_localPlayer ? Player.m_localPlayer.GetInventory() : null;
+            int carried = inventory != null ? CarryRules.CountCarried(inventory, target) : 0;
+            bool hasRule = CarryRules.TryGetRule(target, out CarryRule rule);
+
+            // without a rule, start from what is carried right now: the usual intent is "keep it like this"
+            int min = hasRule ? rule.min : Mathf.Max(1, carried);
+            int max = hasRule ? rule.max : Mathf.Max(1, carried);
+            int limit = Mathf.Max(target.m_shared.m_maxStackSize * SliderStacks, max);
+
+            icon.sprite = target.GetIcon();
+            nameLabel.text = string.Format(CarryTexts.NameAndCarried, Localization.instance.Localize(target.m_shared.m_name), carried);
+            removeButton.gameObject.SetActive(hasRule);
+
+            minSlider.maxValue = limit;
+            maxSlider.maxValue = limit;
+            maxSlider.SetValueWithoutNotify(max);
+            minSlider.SetValueWithoutNotify(min);
+            UpdateLabels();
+
+            dialog.SetActive(true);
         }
 
         internal static void Close()
         {
-            if (instance)
-            {
-                instance.item = null;
-            }
-        }
-
-        private void OnGUI()
-        {
-            if (item == null)
+            if (!instance)
             {
                 return;
             }
 
-            if (!InventoryGui.IsVisible() || !Player.m_localPlayer)
+            instance.item = null;
+
+            if (instance.dialog)
+            {
+                instance.dialog.SetActive(false);
+            }
+        }
+
+        private void Update()
+        {
+            // closing the inventory hides the dialog with it, but would leave it open for the next time
+            if (item != null && !InventoryGui.IsVisible())
             {
                 Close();
-                return;
             }
-
-            float scale = Scale;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            EnsureStyles();
-            windowRect = GUI.Window(WindowId, windowRect, DrawWindow, CarryTexts.Title, windowStyle);
         }
 
-        private static Texture2D SolidTexture(Color color)
+        private void Build()
         {
-            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
-            texture.SetPixel(0, 0, color);
-            texture.Apply();
-            return texture;
+            SplitDialog template = InventoryGui.instance.m_splitDialog;
+
+            dialog = Instantiate(template.gameObject, template.transform.parent);
+            dialog.name = "QuickStackStore_CarryRuleDialog";
+            dialog.SetActive(false);
+
+            SplitDialog parts = dialog.GetComponent<SplitDialog>();
+            RectTransform panel = parts.m_panel;
+            Button saveButton = parts.m_splitOkButton;
+            Button cancelButton = parts.m_splitCancelButton;
+            minSlider = parts.m_splitSlider;
+            minLabel = parts.m_splitAmount;
+            icon = parts.m_splitIcon;
+
+            // its OnEnable would wire the split stack behaviour to our controls
+            DestroyImmediate(parts);
+
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, PanelHeight);
+            panel.Find("Text").GetComponent<TMP_Text>().text = CarryTexts.Title;
+
+            SetY(icon.transform.parent, IconY);
+
+            nameLabel = Instantiate(minLabel.gameObject, panel).GetComponent<TMP_Text>();
+            nameLabel.name = "item_name";
+            nameLabel.color = Color.white;
+            nameLabel.enableAutoSizing = true;
+            nameLabel.fontSizeMin = 12f;
+            nameLabel.fontSizeMax = 20f;
+            SetY(nameLabel.transform, NameY);
+
+            maxLabel = Instantiate(minLabel.gameObject, panel).GetComponent<TMP_Text>();
+            maxLabel.name = "amount_max";
+            maxSlider = Instantiate(minSlider.gameObject, panel).GetComponent<Slider>();
+            maxSlider.name = "Slider_max";
+
+            SetY(minLabel.transform, MinLabelY);
+            SetY(minSlider.transform, MinSliderY);
+            SetY(maxLabel.transform, MaxLabelY);
+            SetY(maxSlider.transform, MaxSliderY);
+
+            foreach (Slider slider in new[] { minSlider, maxSlider })
+            {
+                slider.wholeNumbers = true;
+                slider.minValue = 1f;
+            }
+
+            minSlider.onValueChanged.AddListener(OnMinChanged);
+            maxSlider.onValueChanged.AddListener(OnMaxChanged);
+
+            removeButton = Instantiate(cancelButton.gameObject, panel).GetComponent<Button>();
+            removeButton.name = "Button_remove";
+
+            SetupButton(cancelButton, CarryTexts.Cancel, -ButtonSpacing, Close);
+            SetupButton(removeButton, CarryTexts.Remove, 0f, Remove);
+            SetupButton(saveButton, CarryTexts.Save, ButtonSpacing, Save);
         }
 
-        // styles can only be built inside OnGUI, and the textures are lost on a scene change
-        private static void EnsureStyles()
+        private static void SetY(Transform transform, float y)
         {
-            if (windowStyle != null && backgroundTexture)
-            {
-                return;
-            }
-
-            backgroundTexture = SolidTexture(BackgroundColor);
-            borderTexture = SolidTexture(BorderColor);
-
-            windowStyle = new GUIStyle(GUI.skin.window) { border = new RectOffset(0, 0, 0, 0), fontStyle = FontStyle.Bold };
-
-            foreach (GUIStyleState state in new[] { windowStyle.normal, windowStyle.onNormal, windowStyle.focused, windowStyle.onFocused, windowStyle.active, windowStyle.onActive, windowStyle.hover, windowStyle.onHover })
-            {
-                state.background = backgroundTexture;
-                state.textColor = TitleColor;
-            }
-
-            valueStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            var rect = (RectTransform)transform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, y);
         }
 
-        private void DrawBorder()
+        private static void SetupButton(Button button, string text, float x, UnityEngine.Events.UnityAction onClick)
         {
-            float width = windowRect.width;
-            float height = windowRect.height;
+            var rect = (RectTransform)button.transform;
+            rect.sizeDelta = new Vector2(ButtonWidth, rect.sizeDelta.y);
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
 
-            GUI.DrawTexture(new Rect(0f, 0f, width, BorderWidth), borderTexture);
-            GUI.DrawTexture(new Rect(0f, height - BorderWidth, width, BorderWidth), borderTexture);
-            GUI.DrawTexture(new Rect(0f, 0f, BorderWidth, height), borderTexture);
-            GUI.DrawTexture(new Rect(width - BorderWidth, 0f, BorderWidth, height), borderTexture);
+            // the gamepad bindings of the split dialog would press these buttons from anywhere in the inventory
+            foreach (UIGamePad gamepad in button.GetComponents<UIGamePad>())
+            {
+                DestroyImmediate(gamepad);
+            }
+
+            Transform hint = button.transform.Find("gamepad_hint");
+
+            if (hint)
+            {
+                DestroyImmediate(hint.gameObject);
+            }
+
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+            label.text = text;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 12f;
+            label.fontSizeMax = 20f;
+
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(onClick);
         }
 
-        private void DrawWindow(int id)
+        // the slider that was moved wins, the other one follows so that the minimum never exceeds the maximum
+        private void OnMinChanged(float value)
         {
-            DrawBorder();
-
-            GUILayout.Label($"<b>{displayName}</b>");
-            GUILayout.Label(string.Format(CarryTexts.CarriedNow, CarryRules.CountCarried(Player.m_localPlayer.GetInventory(), item)));
-
-            int newMin = DrawAmountRow(CarryTexts.Minimum, min);
-            int newMax = DrawAmountRow(CarryTexts.Maximum, max);
-
-            // the row that was edited wins, the other one follows so that min never exceeds max
-            if (newMax != max)
+            if (value > maxSlider.value)
             {
-                max = Mathf.Max(1, newMax);
-                min = Mathf.Min(min, max);
-            }
-            else if (newMin != min)
-            {
-                min = Mathf.Max(1, newMin);
-                max = Mathf.Max(max, min);
+                maxSlider.SetValueWithoutNotify(value);
             }
 
-            GUILayout.Label($"<size=11>{CarryTexts.Explanation}</size>");
-            GUILayout.FlexibleSpace();
+            UpdateLabels();
+        }
 
-            GUILayout.BeginHorizontal();
-
-            if (GUILayout.Button(CarryTexts.Save))
+        private void OnMaxChanged(float value)
+        {
+            if (value < minSlider.value)
             {
-                CarryRules.SetRule(item, min, max);
-                Close();
+                minSlider.SetValueWithoutNotify(value);
             }
 
-            if (hasExistingRule && GUILayout.Button(CarryTexts.Remove))
+            UpdateLabels();
+        }
+
+        private void UpdateLabels()
+        {
+            minLabel.text = $"{CarryTexts.Minimum}: {(int)minSlider.value}";
+            maxLabel.text = $"{CarryTexts.Maximum}: {(int)maxSlider.value}";
+        }
+
+        private void Save()
+        {
+            if (item != null)
+            {
+                CarryRules.SetRule(item, (int)minSlider.value, (int)maxSlider.value);
+            }
+
+            Close();
+        }
+
+        private void Remove()
+        {
+            if (item != null)
             {
                 CarryRules.RemoveRule(item);
-                Close();
             }
 
-            if (GUILayout.Button(CarryTexts.Cancel))
-            {
-                Close();
-            }
-
-            GUILayout.EndHorizontal();
-
-            GUI.DragWindow();
-        }
-
-        private static int DrawAmountRow(string label, int value)
-        {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(80f));
-
-            if (GUILayout.Button("-10", GUILayout.Width(40f))) value -= 10;
-            if (GUILayout.Button("-1", GUILayout.Width(34f))) value -= 1;
-
-            GUILayout.Label(value.ToString(), valueStyle, GUILayout.Width(46f));
-
-            if (GUILayout.Button("+1", GUILayout.Width(34f))) value += 1;
-            if (GUILayout.Button("+10", GUILayout.Width(40f))) value += 10;
-
-            GUILayout.EndHorizontal();
-
-            return value;
+            Close();
         }
     }
 
@@ -242,12 +288,8 @@ namespace QuickStackStore
         internal static string Save => Spanish ? "Guardar" : "Save";
         internal static string Remove => Spanish ? "Quitar" : "Remove";
         internal static string Cancel => Spanish ? "Cancelar" : "Cancel";
-        internal static string CarriedNow => Spanish ? "Llevas ahora: {0}" : "Carried now: {0}";
+        internal static string NameAndCarried => Spanish ? "{0} (llevas {1})" : "{0} (carrying {1})";
         internal static string NotStackable => Spanish ? "Este objeto no se apila" : "This item does not stack";
-
-        internal static string Explanation => Spanish
-            ? "Reabastecer trae hasta el máximo cuando llevas menos del mínimo. El apilado rápido conserva el máximo."
-            : "Restocking fills up to the maximum once you carry less than the minimum. Quick stacking keeps the maximum.";
 
         internal static string FormatRange(CarryRule rule)
         {

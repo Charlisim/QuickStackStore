@@ -47,6 +47,21 @@ If you want to get rid of those limitations, this mod is compatible with the mod
 All area quick stacking and restocking config settings are also server synced, but it is not required for every user to have the mod installed.
 
 
+In this fork, area quick stacking and restocking asks the owner of each chest for it first, with the same request the game uses when you open a chest. A chest that is in use, or whose owner does not answer within 3 seconds, is skipped. The owner does not need the mod. Because of that, 'AllowAreaStackingInMultiplayerWithoutMUC' is enabled by default.
+
+
+## 2.4 - Always Carry (fork)
+
+Hover a stackable item in your inventory and press the middle mouse button (config option 'CarryAlwaysEditKeybind'). A dialog lets you set a minimum and a maximum for that item.
+
+- Restocking fetches the item once you carry fewer than the minimum, even none, and fills up to the maximum.
+- Quick stacking keeps the maximum and only stores the rest.
+- An item is only fetched if it fits in your inventory.
+- The item tooltip shows the range.
+
+Press the key again on the item to change or remove its rule.
+
+
 ## 3 - Store and Take All
 
 This simply adds a 'Store All' button to the chest overlay which stores all non favorited items (it can even store and unequip equipped items if you configure it that way).

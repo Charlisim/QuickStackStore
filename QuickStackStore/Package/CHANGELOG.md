@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.16 fork build 1
+- Added 'always carry' amounts per item, set in game with the middle mouse button on an inventory item
+- Area quick stacking and restocking now asks the chest owner first, and is enabled by default in multiplayer
+- Destroyed containers are no longer searched
+
 ## 1.4.16
 - Added spanish translation by PenWallet
 ## 1.4.15

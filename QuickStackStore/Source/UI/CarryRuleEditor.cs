@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using static ItemDrop;
 
 namespace QuickStackStore
@@ -14,7 +14,17 @@ namespace QuickStackStore
         private const float Width = 330f;
         private const float Height = 235f;
 
+        // the default IMGUI window is see-through, which is unreadable over the inventory
+        private static readonly Color BackgroundColor = new Color(0.11f, 0.08f, 0.06f, 1f);
+        private static readonly Color BorderColor = new Color(0.72f, 0.52f, 0.25f, 1f);
+        private static readonly Color TitleColor = new Color(1f, 0.78f, 0.35f, 1f);
+        private const float BorderWidth = 2f;
+
         private static CarryRuleEditor instance;
+        private static Texture2D backgroundTexture;
+        private static Texture2D borderTexture;
+        private static GUIStyle windowStyle;
+        private static GUIStyle valueStyle;
 
         private ItemData item;
         private string displayName;
@@ -106,11 +116,55 @@ namespace QuickStackStore
 
             float scale = Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            windowRect = GUI.Window(WindowId, windowRect, DrawWindow, CarryTexts.Title);
+            EnsureStyles();
+            windowRect = GUI.Window(WindowId, windowRect, DrawWindow, CarryTexts.Title, windowStyle);
+        }
+
+        private static Texture2D SolidTexture(Color color)
+        {
+            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            texture.SetPixel(0, 0, color);
+            texture.Apply();
+            return texture;
+        }
+
+        // styles can only be built inside OnGUI, and the textures are lost on a scene change
+        private static void EnsureStyles()
+        {
+            if (windowStyle != null && backgroundTexture)
+            {
+                return;
+            }
+
+            backgroundTexture = SolidTexture(BackgroundColor);
+            borderTexture = SolidTexture(BorderColor);
+
+            windowStyle = new GUIStyle(GUI.skin.window) { border = new RectOffset(0, 0, 0, 0), fontStyle = FontStyle.Bold };
+
+            foreach (GUIStyleState state in new[] { windowStyle.normal, windowStyle.onNormal, windowStyle.focused, windowStyle.onFocused, windowStyle.active, windowStyle.onActive, windowStyle.hover, windowStyle.onHover })
+            {
+                state.background = backgroundTexture;
+                state.textColor = TitleColor;
+            }
+
+            valueStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        }
+
+        private void DrawBorder()
+        {
+            float width = windowRect.width;
+            float height = windowRect.height;
+
+            GUI.DrawTexture(new Rect(0f, 0f, width, BorderWidth), borderTexture);
+            GUI.DrawTexture(new Rect(0f, height - BorderWidth, width, BorderWidth), borderTexture);
+            GUI.DrawTexture(new Rect(0f, 0f, BorderWidth, height), borderTexture);
+            GUI.DrawTexture(new Rect(width - BorderWidth, 0f, BorderWidth, height), borderTexture);
         }
 
         private void DrawWindow(int id)
         {
+            DrawBorder();
+
             GUILayout.Label($"<b>{displayName}</b>");
             GUILayout.Label(string.Format(CarryTexts.CarriedNow, CarryRules.CountCarried(Player.m_localPlayer.GetInventory(), item)));
 
@@ -164,7 +218,7 @@ namespace QuickStackStore
             if (GUILayout.Button("-10", GUILayout.Width(40f))) value -= 10;
             if (GUILayout.Button("-1", GUILayout.Width(34f))) value -= 1;
 
-            GUILayout.Label($"<b>{value}</b>", GUILayout.Width(46f));
+            GUILayout.Label(value.ToString(), valueStyle, GUILayout.Width(46f));
 
             if (GUILayout.Button("+1", GUILayout.Width(34f))) value += 1;
             if (GUILayout.Button("+10", GUILayout.Width(40f))) value += 10;

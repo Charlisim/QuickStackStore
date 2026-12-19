@@ -27,7 +27,9 @@ namespace QuickStackStore
             int maxStack = GetConfigBasedMaxStackSize(item.m_shared);
             ItemData.ItemType type = item.m_shared.m_itemType;
 
+            // items with a carry rule are restocked by CarryRules to their own amount
             return maxStack > 1 && maxStack > item.m_stack
+                && !CarryRules.TryGetRule(item, out _)
                 && (item.m_customData == null || item.m_customData.Count == 0)
                 && (item.m_gridPos.y > 0 || includeHotbar)
                 && (!RestockConfig.RestockOnlyAmmoAndConsumables.Value || type == ItemData.ItemType.Ammo || type == ItemData.ItemType.Consumable)
@@ -81,7 +83,7 @@ namespace QuickStackStore
 
             List<RestockData> restockables = CollectRestockables(player);
 
-            int totalRestockableCount = restockables.Count;
+            int totalRestockableCount = restockables.Count + CarryRules.BeginRestock(player.m_inventory);
 
             if (totalRestockableCount == 0 && RestockConfig.ShowRestockResultMessage.Value)
             {
@@ -96,6 +98,7 @@ namespace QuickStackStore
             if (currentContainer != null)
             {
                 restockedStackCount = RestockFromThisContainer(restockables, player.m_inventory, currentContainer.m_inventory, partiallyFilledStacks);
+                restockedStackCount += CarryRules.RestockFrom(player.m_inventory, currentContainer.m_inventory, partiallyFilledStacks);
             }
 
             if (RestockOnlyFromCurrentContainerOverride || !ShouldAreaRestock(currentContainer))
@@ -147,7 +150,9 @@ namespace QuickStackStore
         // the inventory is read again for every container, because the answers of an area transfer arrive over several frames
         internal static int RestockFromGrantedContainer(Player player, Container container, HashSet<Vector2i> partiallyFilledStacks)
         {
-            return RestockFromThisContainer(CollectRestockables(player), player.m_inventory, container.m_inventory, partiallyFilledStacks);
+            int restockedStackCount = RestockFromThisContainer(CollectRestockables(player), player.m_inventory, container.m_inventory, partiallyFilledStacks);
+
+            return restockedStackCount + CarryRules.RestockFrom(player.m_inventory, container.m_inventory, partiallyFilledStacks);
         }
 
         private static int RestockFromThisContainer(List<RestockData> itemsToRestock, Inventory playerInventory, Inventory container, HashSet<Vector2i> partiallyFilledStacks, bool callPlayerInvChanged = true)
@@ -219,6 +224,7 @@ namespace QuickStackStore
 
                 // only reached with Multi User Chest, which routes inventory changes to the owner itself
                 restockedStackCount += RestockFromThisContainer(itemsToRestock, player.m_inventory, container.m_inventory, partialRestockCounter, false);
+                restockedStackCount += CarryRules.RestockFrom(player.m_inventory, container.m_inventory, partialRestockCounter);
             }
 
             player.m_inventory.Changed();

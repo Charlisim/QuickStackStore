@@ -216,6 +216,28 @@ namespace QuickStackStore
                     continue;
                 }
 
+                int allowance = CarryRules.GetQuickStackAllowance(playerInventory, playerItem);
+
+                if (allowance <= 0)
+                {
+                    continue;
+                }
+
+                if (allowance < playerItem.m_stack)
+                {
+                    // a carry rule keeps part of this stack, so only the surplus moves
+                    ItemData surplus = playerItem.Clone();
+                    surplus.m_stack = allowance;
+
+                    if (container.CanAddItem(surplus, allowance) && container.AddItem(surplus))
+                    {
+                        playerInventory.RemoveItem(playerItem, allowance);
+                        movedStackCount++;
+                    }
+
+                    continue;
+                }
+
                 if (container.AddItem(playerItem))
                 {
                     playerInventory.RemoveItem(playerItem);
